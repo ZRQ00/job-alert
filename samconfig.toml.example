@@ -4,7 +4,7 @@ version = 0.1
 
 [default.global.parameters]
 stack_name = "job-alert"
-region = "us-east-1"
+region = "us-east-1" # must be your account's region; new-style AWS accounts are pinned to one (see README)
 
 [default.build.parameters]
 cached = true

@@ -3,7 +3,7 @@
 VENV ?= .venv
 PY   := $(VENV)/bin/python
 STACK ?= job-alert
-REGION ?= us-east-1
+REGION ?= $(or $(shell aws configure get region 2>/dev/null),us-east-1)
 
 install:            ## create venv and install dev dependencies
 	python3.12 -m venv $(VENV)
@@ -15,8 +15,8 @@ test:               ## unit tests (no network, no AWS)
 lint:               ## validate the CloudFormation/SAM template
 	$(VENV)/bin/cfn-lint template.yaml
 
-build:              ## package the Lambda into .aws-sam/
-	sam build
+build:              ## package the Lambda into .aws-sam/ (inside Docker, so no local Python 3.12 needed)
+	sam build --use-container
 
 local: build        ## run the real Lambda in Docker against live job boards; no DynamoDB, no email
 	@test -f env.json || cp env.example.json env.json

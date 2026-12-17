@@ -134,7 +134,7 @@ job-alert/
 
 ## Setup
 
-**Prerequisites:** Python 3.12, the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html), the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) configured with credentials (`aws configure`), and Docker if you want to run `sam local invoke`.
+**Prerequisites:** Python 3.12 for the tests, Docker (the Lambda is built inside AWS's Python 3.12 image, so no local runtime is needed for deploys), the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html), and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) v2.32+ signed in with `aws login` (`aws login --remote` on a machine without a browser), which issues short-lived credentials instead of a stored access key.
 
 ```bash
 make install    # venv + dev dependencies
@@ -163,8 +163,10 @@ This runs the real Lambda in Docker against the live job boards with `DRY_RUN=tr
 ### Deploy
 
 ```bash
-sam build && sam deploy       # shows the change set and asks before applying
+sam build --use-container && sam deploy   # shows the change set and asks before applying
 ```
+
+**Region:** set `region` in `samconfig.toml` to the region you deploy to; the template itself is region-agnostic. Accounts created with AWS's newer "Sign up for AWS (new)" flow are projects pinned to one home region by an AWS-managed service control policy. Calls to any other region fail with *"explicit deny in a service control policy"*. Find the region at settings.aws.com → Projects → your project → Additional info, then run `aws configure set region <region>` and use the same value in `samconfig.toml`.
 
 After the first deploy:
 
