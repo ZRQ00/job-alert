@@ -136,7 +136,7 @@ def run(
         return result
 
     assert store is not None and notifier is not None
-    result.new = [job for job in matches.values() if store.claim(job)]
+    result.new = [job for job in matches.values() if store.claim(job, take_over_pending=seed)]
 
     if result.new and seed:
         store.mark_sent(result.new)

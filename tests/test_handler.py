@@ -222,3 +222,17 @@ def test_boards_are_fetched_in_parallel(monkeypatch):
     handler.collect_jobs(parse_config(RAW_CONFIG), requests.Session(), handler.RunResult())
     assert _time.monotonic() - start < 0.8
     assert peak == 3
+
+
+def test_seed_after_crash_marks_pending_jobs_sent(aws, boards, monkeypatch):
+    """A run claims jobs then dies before emailing; an immediate seed must still
+    mark them sent, or the next scheduled run would email the whole backlog."""
+    cfg, store, notifier = make(aws)
+    monkeypatch.setattr(notifier, "send_digest", lambda *a, **k: (_ for _ in ()).throw(MemoryError()))
+    with pytest.raises(MemoryError):
+        handler.run(cfg, requests.Session(), store, notifier)
+    monkeypatch.undo()
+
+    result = handler.run(cfg, requests.Session(), store, notifier, seed=True)
+    assert len(result.new) == EXPECTED_NEW and not result.emailed
+    assert {i["status"] for i in aws[0].scan()["Items"]} == {"sent"}

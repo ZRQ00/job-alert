@@ -74,3 +74,13 @@ def test_other_errors_propagate(monkeypatch):
         missing = boto3.resource("dynamodb", region_name="us-east-1").Table("does-not-exist")
         with pytest.raises(ClientError):
             SeenStore(missing).claim(job(), NOW)
+
+
+def test_seed_takes_over_recent_pending_but_not_sent(table):
+    store = SeenStore(table)
+    store.claim(job("1"), NOW)                      # crashed run left this pending
+    store.claim(job("2"), NOW)
+    store.mark_sent([job("2")], NOW)                # this one was really emailed
+    later = NOW + timedelta(minutes=1)
+    assert store.claim(job("1"), later, take_over_pending=True) is True
+    assert store.claim(job("2"), later, take_over_pending=True) is False

@@ -44,8 +44,13 @@ class SeenStore:
         self.table = table
         self.ttl = timedelta(days=ttl_days)
 
-    def claim(self, job: Job, now: datetime | None = None) -> bool:
-        """Return True if this run now owns the job (it is new), False if already seen."""
+    def claim(self, job: Job, now: datetime | None = None, *, take_over_pending: bool = False) -> bool:
+        """Return True if this run now owns the job (it is new), False if already seen.
+
+        take_over_pending=True also claims a recent "pending" job. Seeding uses it:
+        a seed only marks jobs as seen, so it is safe to finish a crashed run's claims
+        right away instead of waiting STALE_AFTER.
+        """
         now = now or datetime.now(timezone.utc)
         item = {
             "pk": job.dedup_key,
@@ -56,15 +61,18 @@ class SeenStore:
             "company": job.company,
             "url": job.url[:1000],
         }
+        if take_over_pending:
+            condition = "attribute_not_exists(pk) OR #s = :pending"
+            values = {":pending": PENDING}
+        else:
+            condition = "attribute_not_exists(pk) OR (#s = :pending AND claimed_at < :stale)"
+            values = {":pending": PENDING, ":stale": _epoch(now - STALE_AFTER)}
         try:
             self.table.put_item(
                 Item=item,
-                ConditionExpression="attribute_not_exists(pk) OR (#s = :pending AND claimed_at < :stale)",
+                ConditionExpression=condition,
                 ExpressionAttributeNames={"#s": "status"},
-                ExpressionAttributeValues={
-                    ":pending": PENDING,
-                    ":stale": _epoch(now - STALE_AFTER),
-                },
+                ExpressionAttributeValues=values,
             )
             return True
         except ClientError as exc:

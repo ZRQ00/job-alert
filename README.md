@@ -10,7 +10,7 @@ I built it to stop refreshing career pages by hand, and to get hands-on with AWS
 |---|---|
 | **Stack** | Python 3.12 · AWS Lambda · EventBridge Scheduler · DynamoDB · SES · CloudWatch · AWS Budgets · AWS SAM |
 | **Sources** | Greenhouse, Lever and Ashby public JSON APIs (no scraping) |
-| **Tests** | 81 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
+| **Tests** | 83 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
 | **Cost** | Lambda, DynamoDB and CloudWatch stay in AWS's always-free limits. SES is the only paid part, at most ~$0.12/month. |
 
 ---
@@ -59,6 +59,7 @@ The job only flips to `sent` **after SES accepts the email**. So:
 | Normal run | New jobs claimed → emailed → `sent`. Next hour they fail the condition and are skipped. |
 | Lambda retries the same event | The claims already exist, so nothing is emailed twice. |
 | SES fails, or the Lambda times out after claiming | The jobs stay `pending`. After 15 minutes (longer than the 2-minute Lambda timeout), the next run claims them again and sends them. |
+| Seeding right after a crashed run | `seed` takes over `pending` claims immediately and marks them `sent`, so the next scheduled run doesn't email the backlog. |
 | Two overlapping runs | The 15-minute window stops one run from taking a job the other is about to email. |
 
 The result is **at-least-once delivery**. The only way to get a duplicate is if SES accepted the email and then the `sent` update failed. I chose that over at-most-once, which can silently drop a posting.
@@ -139,7 +140,7 @@ job-alert/
 
 ```bash
 make install    # venv + dev dependencies
-make test       # 81 tests, no network or AWS needed
+make test       # 83 tests, no network or AWS needed
 make lint       # cfn-lint on template.yaml
 ```
 
