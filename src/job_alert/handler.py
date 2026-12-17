@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import requests
@@ -25,7 +26,7 @@ import requests
 from .config import Config, load_config
 from .dedup import SeenStore
 from .filters import job_matches
-from .models import Job
+from .models import Company, Job
 from .notifier import SesNotifier, build_bodies, build_subject
 from .sources import get_source, provider_names
 
@@ -75,19 +76,30 @@ def _emit_metrics(result: RunResult) -> None:
     }))
 
 
+def _fetch_one(company: Company, session: requests.Session, timeout: float) -> list[Job]:
+    return get_source(company.provider).fetch(company, session, timeout)
+
+
 def collect_jobs(config: Config, session: requests.Session, result: RunResult) -> list[Job]:
-    """Fetch every board. One board failing is logged and skipped (failure isolation)."""
-    jobs: list[Job] = []
-    for company in config.companies:
-        label = f"{company.provider}/{company.board}"
-        try:
-            found = get_source(company.provider).fetch(company, session, config.request_timeout_seconds)
-        except Exception:  # noqa: BLE001 - any failure in one board must not stop the others
-            log.exception("source failed: %s", label)
-            result.failed_sources.append(label)
-            continue
-        log.info("fetched %d jobs from %s", len(found), label)
-        jobs.extend(found)
+    """Fetch every board in parallel. One board failing is logged and skipped
+    (failure isolation). Results are gathered in config order, so logs and the
+    failed-sources list are deterministic."""
+    with ThreadPoolExecutor(max_workers=config.max_concurrent_requests) as pool:
+        futures = [
+            (company, pool.submit(_fetch_one, company, session, config.request_timeout_seconds))
+            for company in config.companies
+        ]
+        jobs: list[Job] = []
+        for company, future in futures:
+            label = f"{company.provider}/{company.board}"
+            try:
+                found = future.result()
+            except Exception:  # noqa: BLE001 - any failure in one board must not stop the others
+                log.exception("source failed: %s", label)
+                result.failed_sources.append(label)
+                continue
+            log.info("fetched %d jobs from %s", len(found), label)
+            jobs.extend(found)
     return jobs
 
 
@@ -155,7 +167,10 @@ def lambda_handler(event, context):
     seed = _truthy(event.get("seed", False))
 
     config = load_config(os.environ.get("CONFIG_PATH") or None, known_providers=provider_names())
-    _session = _session or requests.Session()
+    if _session is None:
+        _session = requests.Session()
+        adapter = requests.adapters.HTTPAdapter(pool_maxsize=config.max_concurrent_requests)
+        _session.mount("https://", adapter)
 
     store = notifier = None
     if not dry_run:

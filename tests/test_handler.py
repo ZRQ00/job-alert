@@ -197,3 +197,28 @@ def test_metrics_line_is_emf(capsys, boards):
     emf = json.loads(line)
     assert emf["_aws"]["CloudWatchMetrics"][0]["Namespace"] == "JobAlert"
     assert emf["NewJobs"] == EXPECTED_NEW and emf["FailedSources"] == 0
+
+
+def test_boards_are_fetched_in_parallel(monkeypatch):
+    """Each board sleeps 0.3 s; 3 boards in parallel must finish well under 0.9 s."""
+    import threading
+    import time as _time
+
+    active, peak = 0, 0
+    lock = threading.Lock()
+
+    def slow_fetch(company, session, timeout):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        _time.sleep(0.3)
+        with lock:
+            active -= 1
+        return []
+
+    monkeypatch.setattr(handler, "_fetch_one", slow_fetch)
+    start = _time.monotonic()
+    handler.collect_jobs(parse_config(RAW_CONFIG), requests.Session(), handler.RunResult())
+    assert _time.monotonic() - start < 0.8
+    assert peak == 3

@@ -32,6 +32,7 @@ class Config:
     filters: Filters
     max_jobs_per_email: int = 50
     request_timeout_seconds: float = 10.0
+    max_concurrent_requests: int = 8
     seen_ttl_days: int = 60
 
 
@@ -93,17 +94,19 @@ def parse_config(raw: dict, known_providers: set[str] | None = None) -> Config:
     try:
         max_jobs = int(settings.get("max_jobs_per_email", 50))
         timeout = float(settings.get("request_timeout_seconds", 10))
+        workers = int(settings.get("max_concurrent_requests", 8))
         ttl_days = int(settings.get("seen_ttl_days", 60))
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"bad value in 'settings': {exc}") from exc
-    if max_jobs < 1 or timeout <= 0 or ttl_days < 1:
-        raise ConfigError("'settings' values must be positive")
+    if max_jobs < 1 or timeout <= 0 or ttl_days < 1 or not 1 <= workers <= 32:
+        raise ConfigError("'settings' values must be positive (max_concurrent_requests 1-32)")
 
     return Config(
         companies=tuple(companies),
         filters=filters,
         max_jobs_per_email=max_jobs,
         request_timeout_seconds=timeout,
+        max_concurrent_requests=workers,
         seen_ttl_days=ttl_days,
     )
 

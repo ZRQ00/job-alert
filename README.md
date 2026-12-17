@@ -10,7 +10,7 @@ I built it to stop refreshing career pages by hand, and to get hands-on with AWS
 |---|---|
 | **Stack** | Python 3.12 · AWS Lambda · EventBridge Scheduler · DynamoDB · SES · CloudWatch · AWS Budgets · AWS SAM |
 | **Sources** | Greenhouse, Lever and Ashby public JSON APIs (no scraping) |
-| **Tests** | 79 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
+| **Tests** | 81 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
 | **Cost** | Lambda, DynamoDB and CloudWatch stay in AWS's always-free limits. SES is the only paid part, at most ~$0.12/month. |
 
 ---
@@ -33,7 +33,7 @@ flowchart LR
 **One run:**
 
 1. Load `src/config.yaml`: the companies to watch plus include, exclude and location rules.
-2. Fetch each board through its provider module. **A failing board is logged and skipped.**
+2. Fetch every board in parallel (8 at a time) through its provider module. **A failing board is logged and skipped.** The default config watches 50 companies.
 3. Normalize every posting to one `Job` shape, then filter by title and location.
 4. **Claim** each match in DynamoDB with a conditional put. Only jobs this run successfully claims count as new.
 5. If anything is new, send **one** digest email (title, company, location, posted date, link), then mark those jobs `sent`.
@@ -101,6 +101,7 @@ Then add `workable` to the import line in `sources/__init__.py` and use `provide
 - **Config is bundled with the code.** Changing it means redeploying, which keeps it versioned and reviewed in git. Loading it from S3 or SSM would let you change it without a deploy, at the cost of one more permission and one more moving part.
 - **DynamoDB is provisioned at 5 RCU / 5 WCU** instead of on-demand. That's well inside the always-free 25/25, and the workload is a few writes an hour.
 - **No reserved concurrency.** New AWS accounts often have a concurrency limit of 10, and CloudFormation refuses to reserve any capacity in that case. Overlapping runs are already handled by the conditional put.
+- **Boards are fetched in parallel** with a small thread pool. The work is network-bound, so threads are enough; asyncio would mean replacing `requests`. Results are collected in config order, so logs stay deterministic.
 - **Matching uses whole words.** `staff` doesn't knock out "Staffing Platform Engineer", and `sr` catches "Sr. Software Engineer".
 
 ---
@@ -137,7 +138,7 @@ job-alert/
 
 ```bash
 make install    # venv + dev dependencies
-make test       # 79 tests, no network or AWS needed
+make test       # 81 tests, no network or AWS needed
 make lint       # cfn-lint on template.yaml
 ```
 
@@ -213,4 +214,4 @@ make test
 - **Filtering:** include/exclude precedence, whole-word matching, US state detection (`Austin, TX`, but not "in" as Indiana), remote handling, excluded countries.
 - **Dedup:** first claim wins, sent jobs are never reclaimed, stale `pending` claims are retried, recent ones aren't stolen, the TTL value is correct.
 - **Sources:** parsing each provider from a fixture (missing fields, bad rows, date formats, unlisted Ashby jobs), URL building, HTTP errors and non-JSON responses.
-- **End to end:** first run emails, second run sends nothing, one board down (503 or connection error) still emails the rest, all boards down raises, an SES failure leaves jobs `pending`, seed mode, dry run, the env-var wiring.
+- **End to end:** boards fetched in parallel, first run emails, second run sends nothing, one board down (503 or connection error) still emails the rest, all boards down raises, an SES failure leaves jobs `pending`, seed mode, dry run, the env-var wiring.

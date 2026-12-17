@@ -9,9 +9,64 @@ companies:
   #   greenhouse -> boards.greenhouse.io/<board>
   #   lever      -> jobs.lever.co/<board>
   #   ashby      -> jobs.ashbyhq.com/<board>
-  - { provider: greenhouse, board: stripe,   name: Stripe }
-  - { provider: lever,      board: palantir, name: Palantir }
-  - { provider: ashby,      board: ramp,     name: Ramp }
+  # --- Greenhouse ---
+  - { provider: greenhouse, board: stripe,       name: Stripe }
+  - { provider: greenhouse, board: figma,        name: Figma }
+  - { provider: greenhouse, board: databricks,   name: Databricks }
+  - { provider: greenhouse, board: airbnb,       name: Airbnb }
+  - { provider: greenhouse, board: robinhood,    name: Robinhood }
+  - { provider: greenhouse, board: coinbase,     name: Coinbase }
+  - { provider: greenhouse, board: discord,      name: Discord }
+  - { provider: greenhouse, board: dropbox,      name: Dropbox }
+  - { provider: greenhouse, board: pinterest,    name: Pinterest }
+  - { provider: greenhouse, board: reddit,       name: Reddit }
+  - { provider: greenhouse, board: lyft,         name: Lyft }
+  - { provider: greenhouse, board: instacart,    name: Instacart }
+  - { provider: greenhouse, board: cloudflare,   name: Cloudflare }
+  - { provider: greenhouse, board: datadog,      name: Datadog }
+  - { provider: greenhouse, board: mongodb,      name: MongoDB }
+  - { provider: greenhouse, board: twilio,       name: Twilio }
+  - { provider: greenhouse, board: airtable,     name: Airtable }
+  - { provider: greenhouse, board: gitlab,       name: GitLab }
+  - { provider: greenhouse, board: duolingo,     name: Duolingo }
+  - { provider: greenhouse, board: anthropic,    name: Anthropic }
+  - { provider: greenhouse, board: scaleai,      name: Scale AI }
+  - { provider: greenhouse, board: brex,         name: Brex }
+  - { provider: greenhouse, board: affirm,       name: Affirm }
+  - { provider: greenhouse, board: asana,        name: Asana }
+  - { provider: greenhouse, board: squarespace,  name: Squarespace }
+  - { provider: greenhouse, board: roblox,       name: Roblox }
+  - { provider: greenhouse, board: samsara,      name: Samsara }
+  - { provider: greenhouse, board: okta,         name: Okta }
+  - { provider: greenhouse, board: elastic,      name: Elastic }
+  - { provider: greenhouse, board: verkada,      name: Verkada }
+  - { provider: greenhouse, board: doordashusa,  name: DoorDash }
+  - { provider: greenhouse, board: vercel,       name: Vercel }
+  - { provider: greenhouse, board: gusto,        name: Gusto }
+  - { provider: greenhouse, board: chime,        name: Chime }
+  - { provider: greenhouse, board: block,        name: Block }
+  - { provider: greenhouse, board: attentive,    name: Attentive }
+
+  # --- Lever ---
+  - { provider: lever,      board: palantir,     name: Palantir }
+  - { provider: lever,      board: zoox,         name: Zoox }
+  - { provider: lever,      board: wealthfront,  name: Wealthfront }
+
+  # --- Ashby ---
+  - { provider: ashby,      board: openai,      name: OpenAI }
+  - { provider: ashby,      board: ramp,        name: Ramp }
+  - { provider: ashby,      board: notion,      name: Notion }
+  - { provider: ashby,      board: plaid,       name: Plaid }
+  - { provider: ashby,      board: snowflake,   name: Snowflake }
+  - { provider: ashby,      board: supabase,    name: Supabase }
+  - { provider: ashby,      board: linear,      name: Linear }
+  - { provider: ashby,      board: replit,      name: Replit }
+  - { provider: ashby,      board: perplexity,  name: Perplexity }
+  - { provider: ashby,      board: modal,       name: Modal }
+  - { provider: ashby,      board: harvey,      name: Harvey }
+
+  # Checked 2026-12-17 and not added: Cursor and Retool (404, not on these three),
+  # Spotify (Lever board is empty), Deel (Ashby board is empty).
 
 filters:
   # A title must contain at least one of these...
@@ -83,3 +138,4 @@ settings:
   max_jobs_per_email: 50 # extra matches are counted in the email, not listed
   request_timeout_seconds: 10
   seen_ttl_days: 60
+  max_concurrent_requests: 8 # boards fetched in parallel

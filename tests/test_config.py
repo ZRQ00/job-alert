@@ -34,6 +34,7 @@ def test_name_defaults_to_board():
     ({**VALID, "filters": {}}, "include_keywords"),
     ({**VALID, "filters": {"include_keywords": "new grad"}}, "list"),
     ({**VALID, "settings": {"seen_ttl_days": 0}}, "positive"),
+    ({**VALID, "settings": {"max_concurrent_requests": 100}}, "1-32"),
     ({**VALID, "companies": VALID["companies"] * 2}, "duplicate"),
 ])
 def test_invalid(raw, message):
