@@ -13,6 +13,9 @@ from .config import Filters
 from .models import Job
 
 _NON_WORD = re.compile(r"[^a-z0-9+#]+")
+# "Staff+" / "Senior++" mean "staff" / "senior"; only one-letter words keep their
+# plus signs, so "C++" still matches the keyword "c++".
+_TRAILING_PLUS = re.compile(r"(?<![a-z0-9])([a-z0-9]{2,})\++(?![a-z0-9])")
 
 US_STATE_NAMES = (
     "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
@@ -34,7 +37,8 @@ _STATE_CODE = re.compile(r",\s*([A-Z]{2})\b")
 
 
 def normalize(text: str) -> str:
-    return " ".join(_NON_WORD.sub(" ", text.lower()).split())
+    text = _NON_WORD.sub(" ", text.lower())
+    return " ".join(_TRAILING_PLUS.sub(r"\1", text).split())
 
 
 def contains_phrase(text: str, phrase: str) -> bool:

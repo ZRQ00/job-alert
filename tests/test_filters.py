@@ -28,6 +28,12 @@ class TestPhraseMatching:
         assert contains_phrase("Software Engineer - New-Grad", "new grad")
         assert contains_phrase("SOFTWARE ENGINEER", "software engineer")
 
+    def test_trailing_plus_is_dropped_except_one_letter_words(self):
+        assert contains_phrase("Software Engineer, Staff+", "staff")
+        assert contains_phrase("Senior++ Engineer", "senior")
+        assert contains_phrase("C++ Developer", "c++")
+        assert not contains_phrase("C++ Developer", "c")
+
     def test_empty_phrase_never_matches(self):
         assert not contains_phrase("anything", "  ")
 
@@ -112,3 +118,27 @@ def test_job_matches_needs_both(filters):
     assert job_matches(make_job("Software Engineer, New Grad", ["Remote (US)"]), filters)
     assert not job_matches(make_job("Software Engineer, New Grad", ["London"]), filters)
     assert not job_matches(make_job("Senior Software Engineer", ["New York"]), filters)
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer, Staff+",
+    "Software Engineer II",
+    "Software Engineer Intern",
+    "Software Engineering Internship, Summer 2027",
+    "Software Engineer Co-op",
+])
+def test_shipped_config_excludes(title):
+    from job_alert.config import load_config
+    cfg = load_config()
+    assert not title_matches(title, cfg.filters)
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer, New Grad",
+    "Software Engineer I",
+    "Junior Backend Engineer",
+    "Software Engineer, Internal Tools",   # "internal" is not "intern"
+])
+def test_shipped_config_includes(title):
+    from job_alert.config import load_config
+    assert title_matches(title, load_config().filters)

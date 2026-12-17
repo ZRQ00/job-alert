@@ -10,7 +10,7 @@ I built it to stop refreshing career pages by hand, and to get hands-on with AWS
 |---|---|
 | **Stack** | Python 3.12 · AWS Lambda · EventBridge Scheduler · DynamoDB · SES · CloudWatch · AWS Budgets · AWS SAM |
 | **Sources** | Greenhouse, Lever and Ashby public JSON APIs (no scraping) |
-| **Tests** | 84 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
+| **Tests** | 94 pytest tests; HTTP mocked with `responses`, AWS mocked with `moto` |
 | **Cost** | Lambda, DynamoDB and CloudWatch stay in AWS's always-free limits. SES is the only paid part, at most ~$0.12/month. |
 
 ---
@@ -140,7 +140,7 @@ job-alert/
 
 ```bash
 make install    # venv + dev dependencies
-make test       # 84 tests, no network or AWS needed
+make test       # 94 tests, no network or AWS needed
 make lint       # cfn-lint on template.yaml
 ```
 

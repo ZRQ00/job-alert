@@ -94,8 +94,13 @@ filters:
     - head of
     - architect
     - distinguished
+    - ii
     - iii
     - iv
+    - intern
+    - interns
+    - internship
+    - co op # matches "Co-op"
 
   locations:
     # A job passes if ANY of its locations passes.
