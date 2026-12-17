@@ -1,0 +1,16 @@
+# Copy to samconfig.toml (git-ignored) and fill in your address:
+#   cp samconfig.toml.example samconfig.toml && nvim samconfig.toml
+version = 0.1
+
+[default.global.parameters]
+stack_name = "job-alert"
+region = "us-east-1"
+
+[default.build.parameters]
+cached = true
+
+[default.deploy.parameters]
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+parameter_overrides = "NotificationEmail=\"you@example.com\" CreateSesIdentity=\"true\""

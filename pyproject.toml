@@ -1,0 +1,10 @@
+[project]
+name = "job-alert"
+version = "0.1.0"
+description = "Hourly AWS Lambda that emails new job postings from Greenhouse, Lever and Ashby boards"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,85 @@
+# job-alert configuration. Edit this file, then run `sam build && sam deploy` to ship changes.
+#
+# Matching is case-insensitive and on whole words, with punctuation ignored:
+# "sr" matches "Sr. Software Engineer", but "eng" does not match "Engineer".
+
+companies:
+  # provider: greenhouse | lever | ashby
+  # board:    the slug in the public board URL
+  #   greenhouse -> boards.greenhouse.io/<board>
+  #   lever      -> jobs.lever.co/<board>
+  #   ashby      -> jobs.ashbyhq.com/<board>
+  - { provider: greenhouse, board: stripe,   name: Stripe }
+  - { provider: lever,      board: palantir, name: Palantir }
+  - { provider: ashby,      board: ramp,     name: Ramp }
+
+filters:
+  # A title must contain at least one of these...
+  include_keywords:
+    - new grad
+    - new graduate
+    - university grad
+    - early career
+    - entry level
+    - junior
+    - associate software engineer
+    - software engineer
+    - software developer
+    - swe
+
+  # ...and none of these.
+  exclude_keywords:
+    - senior
+    - sr
+    - staff
+    - principal
+    - lead
+    - manager
+    - director
+    - head of
+    - architect
+    - distinguished
+    - iii
+    - iv
+
+  locations:
+    # A job passes if ANY of its locations passes.
+    # A location passes if it is not excluded AND it matches `include`, says "remote"
+    # (when allow_remote is true), or names a US state (when match_us_states is true).
+    allow_remote: true
+    match_us_states: true # "Austin, TX", "New York", "California", ...
+    include:
+      - united states
+      - usa
+      - us
+      - nyc
+      - new york city
+      - san francisco
+      - bay area
+      - seattle
+      - boston
+      - chicago
+      - austin
+      - los angeles
+      - denver
+    exclude:
+      - canada
+      - uk
+      - united kingdom
+      - london
+      - ireland
+      - dublin
+      - india
+      - germany
+      - singapore
+      - australia
+      - emea
+      - apac
+      - latam
+      - mexico
+      - brazil
+
+settings:
+  max_jobs_per_email: 50 # extra matches are counted in the email, not listed
+  request_timeout_seconds: 10
+  seen_ttl_days: 60

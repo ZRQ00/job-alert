@@ -1,0 +1,31 @@
+[
+  {
+    "id": "6ed76ce8-4156-4b60-b120-403538bd66cd",
+    "text": "Software Engineer - New Grad (US)",
+    "hostedUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
+    "applyUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd/apply",
+    "createdAt": 1765584000000,
+    "workplaceType": "onsite",
+    "country": "US",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "New York, NY",
+      "team": "Dev",
+      "allLocations": ["New York, NY", "Palo Alto, CA", "New York, NY"]
+    }
+  },
+  {
+    "id": "a1b2c3d4-0000-0000-0000-000000000002",
+    "text": "Forward Deployed Engineer",
+    "hostedUrl": "https://jobs.lever.co/palantir/a1b2c3d4-0000-0000-0000-000000000002",
+    "createdAt": 1765670400000,
+    "workplaceType": "remote",
+    "categories": { "location": "Remote", "team": "Dev" }
+  },
+  {
+    "id": "a1b2c3d4-0000-0000-0000-000000000003",
+    "text": "Office Manager",
+    "categories": {}
+  },
+  "not-an-object"
+]

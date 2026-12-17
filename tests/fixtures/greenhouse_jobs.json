@@ -1,0 +1,35 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://stripe.com/jobs/search?gh_jid=1001",
+      "internal_job_id": 501,
+      "location": { "name": "New York, NY" },
+      "metadata": null,
+      "id": 1001,
+      "updated_at": "2026-12-10T09:00:00-05:00",
+      "requisition_id": "R1001",
+      "title": "Software Engineer, New Grad",
+      "company_name": "Stripe",
+      "first_published": "2026-12-01T10:00:00-05:00"
+    },
+    {
+      "absolute_url": "https://stripe.com/jobs/search?gh_jid=1002",
+      "location": { "name": "Remote in the US" },
+      "id": 1002,
+      "updated_at": "2026-12-11T09:00:00Z",
+      "title": "Senior Software Engineer, Payments",
+      "company_name": "Stripe"
+    },
+    {
+      "absolute_url": "https://stripe.com/jobs/search?gh_jid=1003",
+      "location": null,
+      "id": 1003,
+      "updated_at": "not-a-date",
+      "title": "  Junior Software Engineer  ",
+      "company_name": "Stripe"
+    },
+    { "id": 1004, "title": "" },
+    { "title": "Missing id" }
+  ],
+  "meta": { "total": 5 }
+}

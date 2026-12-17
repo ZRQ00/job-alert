@@ -1,0 +1,243 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  job-alert - hourly Lambda that polls public Greenhouse, Lever and Ashby job boards,
+  filters postings, de-duplicates them in DynamoDB and emails a digest through SES.
+
+Parameters:
+  NotificationEmail:
+    Type: String
+    Description: Address that sends the digest (verified in SES) and receives alarms and budget alerts.
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: Must be an email address.
+  RecipientEmail:
+    Type: String
+    Default: ""
+    Description: Optional different address for the digest. Leave empty to send to NotificationEmail. In the SES sandbox it must be verified too.
+  CreateSesIdentity:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Create the SES email identity for NotificationEmail. Use "false" if it is already verified in this account and region.
+  ScheduleExpression:
+    Type: String
+    Default: rate(1 hour)
+    Description: EventBridge Scheduler expression.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    Description: AWS Budgets alarm threshold for the whole account, in USD per month.
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [7, 14, 30, 60, 90]
+
+Conditions:
+  HasRecipient: !Not [!Equals [!Ref RecipientEmail, ""]]
+  CreateIdentity: !Equals [!Ref CreateSesIdentity, "true"]
+
+Resources:
+  # ---------------------------------------------------------------- SES sender
+  SenderIdentity:
+    Type: AWS::SES::EmailIdentity
+    Condition: CreateIdentity
+    Properties:
+      EmailIdentity: !Ref NotificationEmail # AWS emails a verification link on create
+
+  # --------------------------------------------------------- seen-jobs table
+  SeenJobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-seen-jobs"
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      # Provisioned 5/5 sits inside the DynamoDB always-free tier (25 RCU / 25 WCU).
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  # ------------------------------------------------------------------- logs
+  # Created here (not by Lambda on first run) so IAM can name this one log group
+  # and retention is set instead of "never expire".
+  CheckerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-checker"
+      RetentionInDays: !Ref LogRetentionDays
+
+  # -------------------------------------------------------------- IAM role
+  # Hand-written instead of SAM policy templates, because AWSLambdaBasicExecutionRole
+  # grants logs on Resource "*". Every statement below names one resource.
+  CheckerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: job-alert Lambda - write own logs, read/write one table, send from one SES identity
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: least-privilege
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: OwnLogGroupOnly
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                # Lambda names log streams itself, so the stream part has to be open;
+                # the log group is fixed.
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${CheckerLogGroup}:log-stream:*"
+              - Sid: SeenJobsTableOnly
+                Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                Resource: !GetAtt SeenJobsTable.Arn
+              - Sid: SendFromVerifiedAddressOnly
+                Effect: Allow
+                Action: ses:SendEmail
+                Resource: !If
+                  - HasRecipient
+                  - - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${NotificationEmail}"
+                    - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${RecipientEmail}"
+                  - - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${NotificationEmail}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Ref NotificationEmail
+
+  # ---------------------------------------------------------------- Lambda
+  CheckerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-checker"
+      Description: Poll job boards, filter, de-duplicate, email a digest
+      CodeUri: src/
+      Handler: job_alert.handler.lambda_handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 120 # must stay below dedup.STALE_AFTER (15 min)
+      Role: !GetAtt CheckerRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref CheckerLogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SeenJobsTable
+          SENDER_EMAIL: !Ref NotificationEmail
+          RECIPIENT_EMAIL: !If [HasRecipient, !Ref RecipientEmail, !Ref NotificationEmail]
+          DRY_RUN: "false"
+          LOG_LEVEL: INFO
+      EventInvokeConfig:
+        MaximumRetryAttempts: 1 # safe to retry: claims are conditional and idempotent
+        MaximumEventAgeInSeconds: 3600
+      Events:
+        Hourly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Ref ScheduleExpression
+            Description: Run job-alert
+            Input: '{"source": "scheduler"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0 # Lambda's own async retry above handles function errors
+
+  # ---------------------------------------------------------------- alarms
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${AWS::StackName}-alerts"
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref NotificationEmail # confirm the subscription email once
+
+  FunctionErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-lambda-errors"
+      AlarmDescription: job-alert Lambda failed (all boards down, DynamoDB or SES error, or a bug).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CheckerFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # One broken board does not fail the Lambda (by design), so watch it separately:
+  # alarm if at least one board has failed on every run for 24 hours straight,
+  # e.g. a company moved off Greenhouse and the slug now 404s.
+  SourceFailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-board-failing-24h"
+      AlarmDescription: At least one job board has failed on every run for 24 hours. Check the logs for "source failed".
+      Namespace: JobAlert
+      MetricName: FailedSources
+      Statistic: Minimum
+      Period: 3600
+      EvaluationPeriods: 24
+      DatapointsToAlarm: 24
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+
+Outputs:
+  FunctionName:
+    Value: !Ref CheckerFunction
+  TableName:
+    Value: !Ref SeenJobsTable
+  LogGroup:
+    Value: !Ref CheckerLogGroup
+  AlertTopicArn:
+    Value: !Ref AlertTopic

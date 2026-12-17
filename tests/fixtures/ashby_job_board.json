@@ -1,0 +1,40 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "34413f8d-26bf-4bbc-8ade-eb309a0e2245",
+      "title": " Software Engineer, Security, Cloud",
+      "department": "Engineering",
+      "team": "Backend",
+      "employmentType": "FullTime",
+      "location": "New York, NY (HQ)",
+      "secondaryLocations": [
+        { "location": "Remote (Canada)", "address": { "postalAddress": { "addressCountry": "Canada" } } },
+        { "location": "Remote (US)", "address": { "postalAddress": { "addressCountry": "United States" } } }
+      ],
+      "publishedAt": "2026-04-07T17:12:35.753+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "jobUrl": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245",
+      "applyUrl": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application"
+    },
+    {
+      "id": "unlisted-1",
+      "title": "Software Engineer, New Grad (internal referral)",
+      "location": "New York, NY",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/ramp/unlisted-1"
+    },
+    {
+      "id": "remote-2",
+      "title": "Junior Data Engineer",
+      "location": "Anywhere",
+      "secondaryLocations": null,
+      "isRemote": false,
+      "workplaceType": "Remote",
+      "publishedAt": "2026-12-12T08:00:00Z",
+      "applyUrl": "https://jobs.ashbyhq.com/ramp/remote-2/application"
+    }
+  ]
+}
