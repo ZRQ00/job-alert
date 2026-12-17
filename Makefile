@@ -1,4 +1,4 @@
-.PHONY: install test lint build local deploy seed logs
+.PHONY: install test lint build local deploy seed test-email jobs logs
 
 VENV ?= .venv
 PY   := $(VENV)/bin/python
@@ -29,6 +29,15 @@ deploy: lint test build  ## creates/updates AWS resources (reads samconfig.toml,
 seed:               ## mark everything currently posted as seen, without emailing
 	aws lambda invoke --region $(REGION) --function-name $(STACK)-checker \
 		--cli-binary-format raw-in-base64-out --payload file://events/seed.json /dev/stdout
+
+test-email:         ## email a digest of the 10 newest current matches (table untouched)
+	aws lambda invoke --region $(REGION) --function-name $(STACK)-checker \
+		--cli-binary-format raw-in-base64-out --payload file://events/test-email.json /dev/stdout
+
+jobs:               ## list every job recorded in the seen-jobs table
+	aws dynamodb scan --region $(REGION) --table-name $(STACK)-seen-jobs \
+		--projection-expression "company, title, #u" --expression-attribute-names '{"#u":"url"}' \
+		--query "Items[].[company.S, title.S, url.S]" --output text | sort
 
 logs:               ## tail the Lambda logs
 	sam logs --stack-name $(STACK) --name CheckerFunction --tail

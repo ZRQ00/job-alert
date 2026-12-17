@@ -7,9 +7,11 @@ Environment variables (set by template.yaml, or env.json for `sam local invoke`)
     CONFIG_PATH       optional path to config.yaml; defaults to the bundled one
     DRY_RUN           "true" = no DynamoDB, no email; log the digest instead
 
-Event fields (all optional): {"dry_run": true} or {"seed": true}.
+Event fields (all optional): {"dry_run": true}, {"seed": true} or {"test_email": true}.
 `seed` records every current match as already sent without emailing, which is handy
 on the first deploy so you don't get a 50-job digest of postings you've already seen.
+`test_email` sends a real digest of the newest current matches through SES without
+reading or writing the seen-jobs table, to prove email delivery works end to end.
 """
 
 from __future__ import annotations
@@ -27,10 +29,11 @@ from .config import Config, load_config
 from .dedup import SeenStore
 from .filters import job_matches
 from .models import Company, Job
-from .notifier import SesNotifier, build_bodies, build_subject
+from .notifier import SesNotifier, build_bodies, build_subject, sort_jobs
 from .sources import get_source, provider_names
 
 log = logging.getLogger("job_alert")
+TEST_EMAIL_JOBS = 10
 log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 
@@ -111,6 +114,7 @@ def run(
     *,
     dry_run: bool = False,
     seed: bool = False,
+    test_email: bool = False,
 ) -> RunResult:
     result = RunResult()
     jobs = collect_jobs(config, session, result)
@@ -132,6 +136,16 @@ def run(
         if result.new:
             text, _ = build_bodies(result.new, config.max_jobs_per_email, result.failed_sources)
             log.info("DRY RUN - would email:\nSubject: %s\n\n%s", build_subject(result.new), text)
+        _emit_metrics(result)
+        return result
+
+    if test_email:
+        assert notifier is not None
+        sample = sort_jobs(list(matches.values()))[:TEST_EMAIL_JOBS]
+        if sample:
+            result.message_id = notifier.send_digest(sample, result.failed_sources)
+            result.emailed = True
+        log.info("test email: sent %d current matches, seen-jobs table untouched", len(sample))
         _emit_metrics(result)
         return result
 
@@ -165,6 +179,7 @@ def lambda_handler(event, context):
     event = event if isinstance(event, dict) else {}
     dry_run = _truthy(os.environ.get("DRY_RUN", "false")) or _truthy(event.get("dry_run", False))
     seed = _truthy(event.get("seed", False))
+    test_email = _truthy(event.get("test_email", False))
 
     config = load_config(os.environ.get("CONFIG_PATH") or None, known_providers=provider_names())
     if _session is None:
@@ -185,7 +200,7 @@ def lambda_handler(event, context):
             max_jobs=config.max_jobs_per_email,
         )
 
-    result = run(config, _session, store, notifier, dry_run=dry_run, seed=seed)
-    summary = {**result.summary(), "dry_run": dry_run, "seed": seed}
+    result = run(config, _session, store, notifier, dry_run=dry_run, seed=seed, test_email=test_email)
+    summary = {**result.summary(), "dry_run": dry_run, "seed": seed, "test_email": test_email}
     log.info("run summary: %s", json.dumps(summary))
     return summary

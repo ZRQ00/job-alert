@@ -236,3 +236,12 @@ def test_seed_after_crash_marks_pending_jobs_sent(aws, boards, monkeypatch):
     result = handler.run(cfg, requests.Session(), store, notifier, seed=True)
     assert len(result.new) == EXPECTED_NEW and not result.emailed
     assert {i["status"] for i in aws[0].scan()["Items"]} == {"sent"}
+
+
+def test_test_email_sends_sample_and_leaves_table_alone(aws, boards):
+    cfg, store, notifier = make(aws)
+    result = handler.run(cfg, requests.Session(), None, notifier, test_email=True)
+    assert result.emailed and len(sent_messages()) == 1
+    assert aws[0].scan()["Items"] == []          # nothing claimed or marked sent
+    # A normal run afterwards still sees every job as new.
+    assert len(handler.run(cfg, requests.Session(), store, notifier).new) == EXPECTED_NEW
