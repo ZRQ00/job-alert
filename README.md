@@ -100,6 +100,7 @@ Then add `workable` to the import line in `sources/__init__.py` and use `provide
 
 - **Config is bundled with the code.** Changing it means redeploying, which keeps it versioned and reviewed in git. Loading it from S3 or SSM would let you change it without a deploy, at the cost of one more permission and one more moving part.
 - **DynamoDB is provisioned at 5 RCU / 5 WCU** instead of on-demand. That's well inside the always-free 25/25, and the workload is a few writes an hour.
+- **1 GB of memory.** Ashby and Lever return every job's full description, so one board can be 15 MB of JSON. With 8 fetched at once, 256 MB ran out of memory on the first real run. Responses are parsed straight from bytes to avoid an extra copy.
 - **No reserved concurrency.** New AWS accounts often have a concurrency limit of 10, and CloudFormation refuses to reserve any capacity in that case. Overlapping runs are already handled by the conditional put.
 - **Boards are fetched in parallel** with a small thread pool. The work is network-bound, so threads are enough; asyncio would mean replacing `requests`. Results are collected in config order, so logs stay deterministic.
 - **Matching uses whole words.** `staff` doesn't knock out "Staffing Platform Engineer", and `sr` catches "Sr. Software Engineer".
@@ -196,7 +197,7 @@ At 720 runs a month:
 
 | Service | Usage | Cost |
 |---|---|---|
-| Lambda | 720 invocations × ~5 s × 256 MB ≈ 900 GB-s | Always free (1M requests, 400k GB-s) |
+| Lambda | 720 invocations × ~15 s × 1 GB ≈ 11,000 GB-s | Always free (1M requests, 400k GB-s) |
 | DynamoDB | Provisioned 5/5, a few KB stored | Always free (25 RCU/WCU, 25 GB) |
 | EventBridge Scheduler | 720 invocations | Free (14M/month) |
 | CloudWatch | 3 alarms, 2 custom metrics, small logs with 30-day retention | Always free (10 alarms, 10 metrics, 5 GB logs) |

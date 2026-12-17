@@ -131,7 +131,10 @@ Resources:
       Handler: job_alert.handler.lambda_handler
       Runtime: python3.12
       Architectures: [x86_64]
-      MemorySize: 256
+      # Ashby and Lever responses embed full job descriptions (OpenAI's board is ~15 MB),
+      # and 8 boards are fetched at once; 256 MB ran out of memory. 1 GB also means more
+      # CPU for JSON parsing, and ~720 runs/month stays far inside the free tier.
+      MemorySize: 1024
       Timeout: 120 # must stay below dedup.STALE_AFTER (15 min)
       Role: !GetAtt CheckerRole.Arn
       LoggingConfig:

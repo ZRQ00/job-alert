@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from typing import Any
@@ -40,9 +41,13 @@ class Source(ABC):
         )
         resp.raise_for_status()
         try:
-            payload = resp.json()
+            # Parse the raw bytes: skips building a decoded str copy, which matters
+            # for Ashby/Lever boards that embed every job description (OpenAI ~15 MB).
+            payload = json.loads(resp.content)
         except ValueError as exc:
             raise SourceError(f"{self.name}/{company.board}: response is not JSON") from exc
+        finally:
+            resp.close()
         return self.parse(payload, company)
 
 
