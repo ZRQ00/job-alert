@@ -173,6 +173,7 @@ sam build --use-container && sam deploy   # shows the change set and asks before
 After the first deploy:
 
 1. **Verify SES.** AWS emails a verification link to `NotificationEmail`. Click it. New accounts are in the SES sandbox, where you can only send to verified addresses. Sending to yourself is fine, so you don't need production access.
+   **Gmail/Outlook addresses:** SES can send *from* a free-mail address, but the message fails DMARC (the From domain is gmail.com while Amazon's servers send it), and Gmail puts it in **Spam**. Mark the first digest "Not spam" and add a Gmail filter (Subject: `job-alert` → *Never send it to Spam*). For inbox delivery, verify a domain you own in SES with DKIM and send from that instead.
 2. **Confirm the SNS subscription** email so the alarms can reach you.
 3. **Optional: seed.** Mark everything currently posted as seen, so your first email isn't a backlog of 50 postings you already know about:
    ```bash
